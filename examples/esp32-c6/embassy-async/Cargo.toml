@@ -29,7 +29,7 @@ esp-println      = { version = "0.17.0", features = ["esp32c6", "log-04"] }
 critical-section = "1.2.0"
 static_cell      = "2.1.1"
 
-mlx90393  = { path ="../../esp32-c6-std/test-std-one/mlx90393", version ="0.1.0", features = ["async"] }
+mlx90393  = { version ="0.1.0", features = ["async"] }
 
 
 # For fine tuning these settings, please refer to https://doc.rust-lang.org/cargo/reference/profiles.html
