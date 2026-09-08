@@ -1,0 +1,104 @@
+use esp_idf_hal::peripherals::{self, Peripherals};
+use esp_idf_hal::{
+    delay::{Ets, FreeRtos}, 
+    gpio::*,
+    i2c::{I2cConfig, I2cDriver}, io::Error, units::Hertz, 
+    // prelude::*
+ };
+
+ use esp_idf_hal::gpio::{Input, PinDriver};
+
+use esp_idf_hal::delay::Delay;
+
+use mlx90393::MLX90393;
+use mlx90393::constants::DeviceAddress;
+
+
+use anyhow::Result;
+use log::*;
+use mlx90393::data::{XYZOffset, MeasurementMode};
+
+
+
+
+fn main() -> Result<()> {
+    // It is necessary to call this function once. Otherwise, some patches to the runtime
+    // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
+    esp_idf_svc::sys::link_patches();
+
+    // Bind the log crate to the ESP Logging facilities
+    esp_idf_svc::log::EspLogger::initialize_default();
+
+    log::info!("Hello, world!");
+
+    let peripherals = Peripherals::take().unwrap();
+
+    let pins = peripherals.pins;
+    let sda = pins.gpio6; // esp32-c3  has pins.gpio0;
+    let scl = pins.gpio7; // esp32-c3  haspins.gpio1;
+    let i2c = peripherals.i2c0;
+    //let config = I2cConfig::default();
+    let config = I2cConfig::new().baudrate(Hertz(100_000).into())
+                        .scl_enable_pullup(true)
+                        .sda_enable_pullup(true);
+    let i2c_dev = I2cDriver::new(i2c, sda, scl, &config).unwrap();
+
+    let mut led_pin23 = PinDriver::output(pins.gpio23).unwrap();
+    led_pin23.set_high().unwrap();
+    FreeRtos::delay_ms(5000);
+    led_pin23.toggle().unwrap();
+
+    
+    // create device
+    info!("setting up MLX90393");        
+    let delay: Delay = Default::default();
+
+    /* ****************  Rpi input pin example
+
+    use rppal::gpio::{Gpio, InputPin};
+
+        // Create an optional input pin (e.g., pin 23), or None if not used
+    let pin_opt: Option<InputPin> = Some(gpio.get(23)?.into_input());
+    
+    // Example of an empty/none pin configuration
+    let empty_pin_opt: Option<InputPin> = None;
+
+    */
+
+    let mut drdy_pin = Some(PinDriver::input(pins.gpio18, Pull::Floating).unwrap() );
+
+    let _no_input: Option<PinDriver<'_, Input>> = None;
+    
+    let mut mlx90393 = MLX90393::new(i2c_dev, DeviceAddress::A1_0_A0_0, delay, 
+                            true, true, false, false, drdy_pin);
+    mlx90393.init_device().unwrap();
+    // done in init_device already   mlx90393.set_trig_int(true);  
+    let trig_int = mlx90393.get_trig_int().unwrap();  // wire to drdy input pin on ESP32-C6
+    info!(" mlx90393 trig_int is {:#}", trig_int);  // just show the MLX90393 TRIG_INT setting
+
+    // mlx90393.set_xyz_offset(XYZOffset{x: 1, y: 2, z: 3}).unwrap();
+    let new_xyz_offset = mlx90393.get_xyz_offset().unwrap();
+    info!(" xyz_offset = {:#?}", new_xyz_offset);
+
+    mlx90393.set_gain(7).unwrap();
+
+    let scaled_measurements = mlx90393.read_data_by_txyz_props(MeasurementMode::Single).unwrap();
+    info!(" scaled_measurements = {:#?}", scaled_measurements);
+
+    
+    mlx90393.set_woc_diff(true).unwrap();  // make comparison reference previously read measurement
+    mlx90393.set_woxy_threshold(270).unwrap();
+    //mlx90393.set_woz_threshold(250).unwrap();
+    mlx90393.set_wot_threshold(500).unwrap();
+    mlx90393.start_measurement_mode(MeasurementMode::WakeOnChange, true, false, false, true);
+
+    loop {
+        FreeRtos::delay_ms(200);
+        led_pin23.toggle().unwrap();
+        let value = mlx90393.read_data_by_txyz_params(true, true, false, false).unwrap();
+        info!("  read values = {:#?}", value);
+    }
+
+    Ok(())  // will never get here, but "never say never, again".
+
+}
