@@ -1,10 +1,10 @@
 [package]
 name = "mlx90393"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 
 authors = ["fordauthor42@gmail.com"]
-repository = "https://github.com/marvinrobot42/mlx90939.git"
+repository = "https://github.com/marvinrobot42/mlx90393.git"
 description = "MLX90393 driver"
 documentation = "https://docs.rs/mlx90393"
 
