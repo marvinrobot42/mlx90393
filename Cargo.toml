@@ -1,11 +1,11 @@
 [package]
 name = "mlx90393"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 
 authors = ["fordauthor42@gmail.com"]
 repository = "https://github.com/marvinrobot42/mlx90393.git"
-description = "MLX90393 driver"
+description = "MLX90393 magnetometer driver"
 documentation = "https://docs.rs/mlx90393"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
