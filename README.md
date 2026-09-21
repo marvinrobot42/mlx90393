@@ -124,7 +124,6 @@ fn main() -> Result<()> {
 
     loop {
         FreeRtos::delay_ms(100);
-        led_pin23.toggle().unwrap();
         let value = mlx90393.read_data_by_txyz_params(true, true, true, true).unwrap();
         info!("  read values = {:#?}", value);
     }
