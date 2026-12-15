@@ -1292,27 +1292,13 @@ where
         gain_sel_mult: f32,
         resolution: u8,
     ) -> f32 {
-        if tcmp {
-            ((f32::from(raw_measurement)) - 32768.0) as f32
-                * scaler
-                * gain_sel_mult
-                * ((1 << resolution) as f32)
-        } else {
-            if resolution == 0x00 || resolution == 0x01 {
-                (f32::from(raw_measurement)) * scaler * gain_sel_mult * ((1 << resolution) as f32)
-            } else if resolution == 0x02 {
-                ((f32::from(raw_measurement)) - 32768.0) as f32
-                    * scaler
-                    * gain_sel_mult
-                    * ((1 << resolution) as f32)
-            } else if resolution == 0x03 {
-                ((f32::from(raw_measurement)) - 16384.0) as f32
-                    * scaler
-                    * gain_sel_mult
-                    * ((1 << resolution) as f32)
-            } else {
-                0.0
-            }
+        let scale = scaler * gain_sel_mult * ((1 << resolution) as f32);
+        match (tcmp, resolution) {
+            (true, _) => ((f32::from(raw_measurement)) - 32768.0) as f32 * scale,
+            (_, 0x00 | 0x01) => f32::from(raw_measurement as i16) * scale,
+            (_, 0x02) => ((f32::from(raw_measurement)) - 32768.0) as f32 * scale,
+            (_, 0x03) => ((f32::from(raw_measurement)) - 16384.0) as f32 * scale,
+            _ => 0.0
         }
     }
 
