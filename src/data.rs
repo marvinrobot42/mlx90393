@@ -125,4 +125,3 @@ bitfield! {
     pub u8,    get_ana_reserved_low, set_ana_reserved_low: 15, 9; // ANA_RESERVED_LOW
     pub bool,  get_bist,     set_bist: 8;         // BIST
 }
-
