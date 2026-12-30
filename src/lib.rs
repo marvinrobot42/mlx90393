@@ -144,12 +144,11 @@ where
 )]
 
 impl<I2C, D, E, P> MLX90393<I2C, D, P>
-where  
+where
     I2C: AsyncI2c<Error = E>,
     D: AsyncDelayNs,
     P: InputPin,
 {
-
     // command_buf is an u8 array that starts with command byte followed by command data byte(s)
     async fn write_command<const N: usize>(&mut self, command_buf: [u8; N] ) -> Result<(), Error<E>> {
         // debug!("write_command : {:#?}", command_buf);
@@ -1255,60 +1254,53 @@ where
         let gain_sel_xy_mult: f32 = SENS_XY[self.gain_sel as usize & 0x07];
         let gain_sel_z_mult : f32 = SENS_Z[self.gain_sel as usize & 0x07];
 
-        // x **************************************
-        if self.tcmp_enabled {
-            scaled_measurements.x = ((f32::from(raw_measurements.x) ) - 32768.0) as f32  * xy_scaler * gain_sel_xy_mult * 
-                                        ((1 << self.resolution.x) as f32);
-        } else {
-            if self.resolution.x == 0x00 || self.resolution.x == 0x01 {
-                scaled_measurements.x = (f32::from(raw_measurements.x) ) * xy_scaler * gain_sel_xy_mult * ((1 << self.resolution.x) as f32);
-            } else if (self.resolution.x == 0x02) {
-                scaled_measurements.x = ((f32::from(raw_measurements.x) ) - 32768.0) as f32  * xy_scaler * gain_sel_xy_mult * 
-                                        ((1 << self.resolution.x) as f32);
-            } else if (self.resolution.x == 0x03) {
-                scaled_measurements.x = ((f32::from(raw_measurements.x) ) - 16384.0) as f32  * xy_scaler * gain_sel_xy_mult * 
-                                        ((1 << self.resolution.x) as f32);
-            }
-        }
+        scaled_measurements.x = Self::scale_raw_measurement(
+            self.tcmp_enabled,
+            raw_measurements.x,
+            xy_scaler,
+            gain_sel_xy_mult,
+            self.resolution.x,
+        );
 
-        // y ***************************************
-        if self.tcmp_enabled {
-            scaled_measurements.y = ((f32::from(raw_measurements.y) ) - 32768.0) as f32  * xy_scaler * gain_sel_xy_mult * 
-                                        ((1 << self.resolution.y) as f32);
-        } else {
-            if self.resolution.y == 0x00 || self.resolution.y == 0x01 {
-                scaled_measurements.y = (f32::from(raw_measurements.y) ) * xy_scaler * gain_sel_xy_mult * ((1 << self.resolution.y) as f32);
-            } else if (self.resolution.y == 0x02) {
-                scaled_measurements.y = ((f32::from(raw_measurements.y) ) - 32768.0) as f32  * xy_scaler * gain_sel_xy_mult * 
-                                        ((1 << self.resolution.y) as f32);
-            } else if (self.resolution.y == 0x03) {
-                scaled_measurements.y = ((f32::from(raw_measurements.y) ) - 16384.0) as f32  * xy_scaler * gain_sel_xy_mult * 
-                                        ((1 << self.resolution.y) as f32);
-            }
-        } 
+        scaled_measurements.y = Self::scale_raw_measurement(
+            self.tcmp_enabled,
+            raw_measurements.y,
+            xy_scaler,
+            gain_sel_xy_mult,
+            self.resolution.y,
+        );
 
-        // z *****************************************
-        if self.tcmp_enabled {
-            scaled_measurements.z = ((f32::from(raw_measurements.z) ) - 32768.0) as f32  * z_scaler * gain_sel_z_mult * 
-                                        ((1 << self.resolution.z) as f32);
-        } else {
-            if self.resolution.z == 0x00 || self.resolution.z == 0x01 {
-                scaled_measurements.z = (f32::from(raw_measurements.z) ) * z_scaler * gain_sel_z_mult * ((1 << self.resolution.z) as f32);
-            } else if (self.resolution.z == 0x02) {
-                scaled_measurements.z = ((f32::from(raw_measurements.z) ) - 32768.0) as f32  * z_scaler * gain_sel_z_mult * 
-                                        ((1 << self.resolution.y) as f32);
-            } else if (self.resolution.z == 0x03) {
-                scaled_measurements.z = ((f32::from(raw_measurements.z) ) - 16384.0) as f32  * z_scaler * gain_sel_z_mult * 
-                                        ((1 << self.resolution.z) as f32);
-            }
-        }
+        scaled_measurements.z = Self::scale_raw_measurement(
+            self.tcmp_enabled,
+            raw_measurements.z,
+            z_scaler,
+            gain_sel_z_mult,
+            self.resolution.z,
+        );
 
         // t *************************************
-        scaled_measurements.t = 25.0 + (f32::from(raw_measurements.t) - 46244.0) / 45.2;   
-        
+        scaled_measurements.t = 25.0 + (f32::from(raw_measurements.t) - 46244.0) / 45.2;
+
         return scaled_measurements;
     }
 
+    #[inline(always)]
+    fn scale_raw_measurement(
+        tcmp: bool,
+        raw_measurement: u16,
+        scaler: f32,
+        gain_sel_mult: f32,
+        resolution: u8,
+    ) -> f32 {
+        let scale = scaler * gain_sel_mult * ((1 << resolution) as f32);
+        match (tcmp, resolution) {
+            (true, _) => ((f32::from(raw_measurement)) - 32768.0) as f32 * scale,
+            (_, 0x00 | 0x01) => f32::from(raw_measurement as i16) * scale,
+            (_, 0x02) => ((f32::from(raw_measurement)) - 32768.0) as f32 * scale,
+            (_, 0x03) => ((f32::from(raw_measurement)) - 16384.0) as f32 * scale,
+            _ => 0.0
+        }
+    }
 
     async fn calc_conversion_time(&mut self) -> Result<(), Error<E>> {
         // read OSR, OSR2, DIG_FILT from Register 0x02
@@ -1335,6 +1327,4 @@ where
         Ok(())
 
     }
-
 }
-
