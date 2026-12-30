@@ -51,6 +51,7 @@ As stated above, the MLX90393 I2C interface is a complicated one.  See the examp
 ### Recent version history
 
   - 0.1.0  Initial release
+  - 0.1.3  Bug fix regarding 2's complement: thanks mikitamos for providing the fix as a PR in github.
 
 
 ## Usage
